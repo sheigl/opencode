@@ -1,6 +1,6 @@
 # OpenCode Kids — Desktop Reskin Plan
 
-Status: **Complete** — all stories quality-approved; guardrails 14/14 PASS (orchestrator re-run 2026-12-20). Work staged (`git add -A`), not committed.
+Status: **Complete** — all stories quality-approved; guardrails 14/14 PASS (orchestrator re-run 2026-12-20). Committed and pushed: `bc49fa91ab` on branch `kids-reskin` (origin: sheigl/opencode).
 Run ID: `kids-reskin-2026-12-19`
 Project / worktree: `/home/sheigl/code/opencode` (branch `dev`)
 Active plan: `.opencode/plan/kids-reskin.md`

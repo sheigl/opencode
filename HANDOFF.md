@@ -1,7 +1,7 @@
 # HANDOFF — OpenCode Kids (desktop reskin)
 
 ## Current position
-- Stage: **complete** — all stories (K1–K6) quality-approved; `scripts/guardrails.sh` 14/14 PASS (orchestrator re-run 2026-12-20). Work staged (`git add -A`), not committed — commit/PR is the user's next step. Live audible speech unverified on this host (state-machine verified).
+- Stage: **complete** — all stories (K1–K6) quality-approved; `scripts/guardrails.sh` 14/14 PASS (orchestrator re-run 2026-12-20). Committed and pushed: `bc49fa91ab` on branch `kids-reskin` (origin: sheigl/opencode). PR is the user's next step. Live audible speech unverified on this host (state-machine verified).
 - Active plan: `.opencode/plan/kids-reskin.md` (see `## Orchestrator checkpoint` there for dispatch state).
 - Branch: `dev` in `/home/sheigl/code/opencode`. K1–K6 code changed (see Completed).
 
