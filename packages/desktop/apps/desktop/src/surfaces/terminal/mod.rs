@@ -112,6 +112,7 @@ impl TerminalSurfaceHost for App {
             .slots
             .try_untracked(&crate::settings::SETTINGS_SCREEN)
             .is_some_and(|screen| screen.is_open());
+        let dark = settings.is_dark(system_contrast.map(|c| c.window), system_dark);
         let theme_id = if settings_open
             && let Some(preview) = self
                 .kernel
@@ -121,14 +122,13 @@ impl TerminalSurfaceHost for App {
         {
             preview
         } else {
-            settings.theme.as_str()
+            crate::kids::default_id(&settings.theme, dark).unwrap_or(settings.theme.as_str())
         };
         match system_contrast {
             Some(c) => crate::themes::set_active(crate::themes::contrast(&c)),
             None => crate::themes::set_active(theme_id),
         }
         crate::themes::set_raised_contrast(increased_contrast);
-        let dark = settings.is_dark(system_contrast.map(|c| c.window), system_dark);
         crate::palette::pal(dark)
     }
 

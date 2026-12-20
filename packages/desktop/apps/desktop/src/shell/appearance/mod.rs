@@ -217,13 +217,30 @@ pub(crate) fn warm_launch_theme() {
         && !(env.demo_requested)()
         && (!rune::is_headless() || cli_flag("--live") || (env.harness_writes_realtime)());
     let saved = use_saved.then(load_cached_settings);
-    let theme_id = cli_arg("--color-theme")
-        .or_else(|| saved.as_ref().map(|s| s.theme.clone()))
-        .unwrap_or_else(|| themes::DEFAULT.to_owned());
     let scheme = cli_arg("--scheme")
         .map(|name| Scheme::parse(&name))
         .or_else(|| saved.as_ref().map(|s| s.scheme))
         .unwrap_or_default();
+    #[cfg(target_os = "linux")]
+    let primary_dark = (env.saved_appearance_dark)().unwrap_or(true);
+    #[cfg(not(target_os = "linux"))]
+    let primary_dark = true;
+    // Kids mode defaults to Sunlit/Starlight only when no `--color-theme` was
+    // given and no stored theme choice exists yet; a stored choice wins.
+    let theme_id = super::kids::default_id(
+        saved.as_ref().map_or(themes::DEFAULT, |s| s.theme.as_str()),
+        match scheme {
+            Scheme::Dark => true,
+            Scheme::Light => false,
+            Scheme::System => primary_dark,
+        },
+    )
+    .map(str::to_owned)
+    .unwrap_or_else(|| {
+        cli_arg("--color-theme")
+            .or_else(|| saved.as_ref().map(|s| s.theme.clone()))
+            .unwrap_or_else(|| themes::DEFAULT.to_owned())
+    });
     let readable = saved.as_ref().is_some_and(Settings::readability);
     opencode_ui::readability::set_frame(readable, false);
     themes::set_active(&theme_id);
@@ -235,10 +252,6 @@ pub(crate) fn warm_launch_theme() {
             session_view::palette::kit(&session_view::palette::pal(false));
         }
         Scheme::System => {
-            #[cfg(target_os = "linux")]
-            let primary_dark = (env.saved_appearance_dark)().unwrap_or(true);
-            #[cfg(not(target_os = "linux"))]
-            let primary_dark = true;
             for dark in [primary_dark, !primary_dark] {
                 session_view::palette::kit(&session_view::palette::pal(dark));
             }
@@ -328,7 +341,17 @@ pub(super) fn poll_host(host: &mut dyn AppearanceHost, tx: &mut Tx) -> bool {
 pub(super) fn apply_appearance_host(host: &mut dyn AppearanceHost) {
     language::apply_host(host);
     custom_themes::ensure_initial_loaded(host);
-    themes::set_active(&host.settings().theme);
+    // Kids mode: with no stored theme choice yet (the setting is still the
+    // default), paint the Kids theme for the scheme instead of the default.
+    // The per-frame palette sync resolves the same default through
+    // `App::effective_theme_id`; nothing is written back here.
+    let theme_id = super::kids::default_id(
+        &host.settings().theme,
+        matches!(host.settings().scheme, Scheme::Dark | Scheme::System),
+    )
+    .map(str::to_owned)
+    .unwrap_or_else(|| host.settings().theme.clone());
+    themes::set_active(&theme_id);
     opencode_ui::keymap::overrides::apply(&host.settings().keybinds);
     apply_reduce_motion_host(host);
     fonts::ensure_for_settings(host.settings(), None);

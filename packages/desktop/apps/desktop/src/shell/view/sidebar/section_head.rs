@@ -134,7 +134,11 @@ pub(crate) fn list_header(s: &App, p: &Pal) -> El {
         .pl(PAD_START)
         .pr(2.0)
         .center_y()
-        .child(label(opencode_i18n::t!("navigation.view.sessions").to_owned(), heading_ink(p), false))
+        .child(label(
+            if crate::shell::kids::enabled() { opencode_i18n::t!("rune.kids.myChats") } else { opencode_i18n::t!("navigation.view.sessions") }.to_owned(),
+            heading_ink(p),
+            false,
+        ))
         .child(el().grow(1.0))
         .child(crate::shell::navigation::customize::button(s, p))
 }

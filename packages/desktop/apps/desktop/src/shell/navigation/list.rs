@@ -278,8 +278,16 @@ pub fn view(s: &App, p: &Pal) -> El {
         auto_active,
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
-        let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new"), false);
-        let home = action_btn(p, "nav-home", &crate::view::sidebar::pinned_area::SESSIONS_STACK, t!("home.title"), home_active);
+        // Kids: New Chat, and My Stuff for the Home entry (same launch path).
+        let kids = crate::shell::kids::enabled();
+        let new_btn = action_btn(p, "nav-new", &ic::EDIT, if kids { t!("rune.kids.newChat") } else { t!("command.session.new") }, false);
+        let home = action_btn(
+            p,
+            "nav-home",
+            if kids { &ic::ARCHIVE } else { &crate::view::sidebar::pinned_area::SESSIONS_STACK },
+            if kids { t!("rune.kids.myStuff") } else { t!("home.title") },
+            home_active,
+        );
         let search = action_btn(p, "nav-search", &ic::MAGNIFYING_GLASS, t!("command.session.search"), false);
         let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
         col()

@@ -31,7 +31,9 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide: 
     let failed = s.kernel.slots.get(&crate::projects::HOME_STATE).servers.iter().any(|v| v.key == *server && v.failed());
     // `h-7 pl-1.5 pr-3`: Projects in muted 530, and, with one server, the large ghost-muted
     // folder-add button (disabled while it's down).
-    let mut header = row().key("home-projects-header").w_full().h(28.0).pl(6.0).pr(12.0).center_y().child(text(t!("home.projects")).font(HOME_MED).color(p.muted)).child(spacer());
+    // Kids: the saved-work column is "My Stuff" (same Home view, no new store).
+    let header_label = if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.projects") };
+    let mut header = row().key("home-projects-header").w_full().h(28.0).pl(6.0).pr(12.0).center_y().child(text(header_label).font(HOME_MED).color(p.muted)).child(spacer());
     if s.kernel.slots.get(&crate::projects::HOME_STATE).servers.len() <= 1 {
         let add = el().key("home-add-project").role("button").label_static(t!("home.project.add")).help(t!("home.project.add")).size(28.0, 28.0).radius(6.0).focus_inset(p).center();
         let add = if failed { add.opacity(0.5).disabled(true).hit().cursor(rune::Cursor::NotAllowed) } else { add.hover(p.hover).press(p.pressed).on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)) };
@@ -68,12 +70,17 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide: 
     let c = col().key("home-projects").w(PROJECTS_W).gap(16.0).child(header).child(rows);
     let c = if page_h > 56.0 { c.h(page_h - 56.0).self_start() } else { c };
     // `HomeUtilityNav` `mb-8 mt-4`, after the panel's `gap-4`.
-    c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
+    c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(s, p, true).mt(16.0).mb(32.0))
 }
 
 /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
-/// rows `gap-1`), or along Home's foot, one at each end.
-pub(super) fn utility(p: &Pal, stacked: bool) -> El {
+/// rows `gap-1`), or along Home's foot, one at each end. In Kids mode the whole rail is the Big Tools
+/// drawer instead: Automations and Help are hidden, and Settings is reached via
+/// Big Tools → AI Brain & Settings (same `open_settings` path).
+pub(super) fn utility(s: &App, p: &Pal, stacked: bool) -> El {
+    if crate::shell::kids::enabled() {
+        return super::super::kids_chrome::big_tools_home(s, p);
+    }
     let automations = nav_row(p, "home-automations", &crate::automations::CLOCK, t!("automations.title"))
         .on_press(|s: &mut App, tx: &mut Tx| crate::automations::open(s, tx));
     let settings = nav_row(p, "home-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings")).on_press(|s: &mut App, tx: &mut Tx| {
@@ -188,7 +195,7 @@ fn project_row_inner(s: &App, p: &Pal, server: &ServerKey, proj: &model::Project
                     icon_button(p, &menu, t!("common.moreOptions"), &ic::OUTLINE_DOTS, menu_open)
                         .menu_button(menu, move |s: &mut App, tx: &mut Tx| open_menu(s, &menu_server, &menu_id, &menu_dir, tx)),
                 )
-                .child(icon_button(p, &format!("hp-new-{new_server}-{}-{}", proj.id, proj.directory), t!("command.session.new"), &ic::EDIT, false).on_press(move |s: &mut App, tx: &mut Tx| {
+                .child(icon_button(p, &format!("hp-new-{new_server}-{}-{}", proj.id, proj.directory), if crate::shell::kids::enabled() { t!("rune.kids.newChat") } else { t!("command.session.new") }, &ic::EDIT, false).on_press(move |s: &mut App, tx: &mut Tx| {
                     crate::servers::runtime::switch(s, &new_server);
                     s.new_session_in(&new_dir, tx);
                 }));
@@ -282,7 +289,7 @@ fn open_project_menu_in(s: &mut App, id: &str, dir: Option<&str>, anchor: String
         .min_width(160.0)
         .align(Align::End)
         .gap(6.0)
-        .item(Item::new("new-session", t!("command.session.new")));
+        .item(Item::new("new-session", if crate::shell::kids::enabled() { t!("rune.kids.newChat") } else { t!("command.session.new") }));
     menu = menu
         .item(Item::new("import", t!("command.session.import")).enabled(!s.project_state.import.importing()))
         .item(Item::new("edit", t!("dialog.project.edit.title")));
@@ -358,7 +365,7 @@ fn scoped_server(s: &App, selected: Option<&model::Project>) -> Option<String> {
 
 /// The picker's label (`label()`): the chosen project, else the scoped server, else All projects.
 fn picker_label(selected: Option<&model::Project>, scoped: Option<&str>) -> String {
-    selected.map(|proj| proj.name.as_str()).or(scoped).unwrap_or(t!("home.projects.all")).to_owned()
+    selected.map(|proj| proj.name.as_str()).or(scoped).unwrap_or(if crate::shell::kids::enabled() { t!("rune.kids.allMyStuff") } else { t!("home.projects.all") }).to_owned()
 }
 
 /// The narrow window's projects dropdown (`home-projects-dropdown`): 40 tall and full width,
@@ -383,7 +390,7 @@ pub(super) fn dropdown_trigger(s: &App, p: &Pal, selected: Option<&model::Projec
     row()
         .key("home-projects-trigger")
         .role("button")
-        .label_static(t!("home.projects"))
+        .label_static(if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.projects") })
         .expanded(open)
         .w_full()
         .h(40.0)
@@ -424,7 +431,7 @@ pub(super) fn scope_trigger(s: &App, p: &Pal, selected: Option<&model::Project>)
     row()
         .key("home-projects-trigger")
         .role("button")
-        .label(format!("{}: {label}", t!("home.projects")))
+        .label(format!("{}: {label}", if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.projects") }))
         .expanded(open)
         .h(28.0)
         .max_w(220.0)
@@ -472,7 +479,7 @@ pub(crate) fn home_projects_popover(s: &App, p: &Pal) -> Option<[El; 2]> {
         let window_h = rune::memo::layout_with("window", |r| r[3]).unwrap_or(800.0);
         (None, scroll(viewport.max_h(0.6 * window_h - 12.0), super::servers::groups(s, p, true, row_w)), None)
     } else {
-        let mut all = nav_row(p, "hpm-all", &ic::FOLDER, t!("home.projects.all")).w_full().mb(4.0).on_press(|s: &mut App, tx: &mut Tx| {
+        let mut all = nav_row(p, "hpm-all", &ic::FOLDER, if crate::shell::kids::enabled() { t!("rune.kids.allMyStuff") } else { t!("home.projects.all") }).w_full().mb(4.0).on_press(|s: &mut App, tx: &mut Tx| {
             s.clear_home_project(tx);
             super::picked(s, tx);
         });
@@ -495,7 +502,7 @@ pub(crate) fn home_projects_popover(s: &App, p: &Pal) -> Option<[El; 2]> {
     let menu = col()
         .key("home-projects-popover")
         .role("menu")
-        .label_static(t!("home.projects"))
+        .label_static(if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.projects") })
         .anchored("home-projects-trigger", Side::Bottom, if scope { Align::End } else { Align::Start }, if scope { 8.0 } else { 6.0 })
         .w(width)
         .padding(6.0)

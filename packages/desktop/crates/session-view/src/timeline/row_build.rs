@@ -54,6 +54,13 @@ impl RowSpec {
     pub(super) fn host_version<S: TimelineHost>(&self, s: &S, session: &str) -> u64 {
         use std::hash::{DefaultHasher, Hasher};
         let find = s.find_row_version(&self.key);
+        // A Kids reply row's pill flips to "Stop reading" while its text is being spoken;
+        // the speaking variant must miss the settled stamp lookup and rebuild the row.
+        if matches!(&self.content, RowContent::TurnText { .. }) && s.kids_mode() && s.read_aloud_speaking(&self.key) {
+            let mut h = DefaultHasher::new();
+            (find, true).hash(&mut h);
+            return h.finish();
+        }
         if !matches!(&self.content, RowContent::Turn { detail, .. } if detail.has_mcp_app) {
             return find;
         }

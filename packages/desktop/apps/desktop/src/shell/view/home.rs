@@ -163,7 +163,7 @@ fn home_heading() -> El {
         .h(1.0)
         .role("heading")
         .level(1)
-        .label_static(t!("home.title"))
+        .label_static(if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.title") })
 }
 
 pub(super) fn connection(s: &App, p: &Pal) -> El {
@@ -225,7 +225,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
         .focusable(true)
         .tab_index(-1)
         .role("region")
-        .label_static(t!("home.title"))
+        .label_static(if crate::shell::kids::enabled() { t!("rune.kids.myStuff") } else { t!("home.title") })
         .no_focus_ring()
         .scroll_margin(16.0)
         .on_wheel(|s: &mut App, _, tx: &mut Tx| {
@@ -246,12 +246,17 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
         // `relative z-40 -mb-3 shrink-0 px-3 pt-3`.
         // Stacks over the Home scroller only, not over the shell's drawer scrim.
         page = page.child(row().key("home-projects-bar").w_full().px(12.0).pt(12.0).mb(-12.0).child(projects::dropdown_trigger(s, p, s.home_selected())).paint_order(1));
+        // Narrow Home has no projects column or foot rail, so the Big Tools drawer
+        // mounts here instead (Kids only; Wide/Medium get it via `utility`).
+        if crate::shell::kids::enabled() {
+            page = page.child(super::kids_chrome::big_tools_home(s, p).px(12.0).pt(8.0));
+        }
     }
     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
     if tier == Tier::Medium {
         // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
-        page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
+        page = page.child(projects::utility(s, p, false).key("home-utility-foot").px(12.0).py(8.0));
     }
     page
 }
@@ -375,8 +380,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
             && !matches!(s.launch.phase(crate::projects::home::server(s).as_str()), Some(crate::launch::Phase::Connected)));
     if count == 0 && filtering {
         if !s.home_search_loading() {
-            let query = s.search.text.trim();
-            list = list.child(text(t!("home.sessions.search.noResults", query = query)).key("home-search-empty").font(UI).color(p.muted).px(8.0).pt(24.0));
+            list = list.child(text(search::search_no_results(s)).key("home-search-empty").font(UI).color(p.muted).px(8.0).pt(24.0));
         }
     } else if count == 0 && !waiting {
         // A scoped history read shouldn't unmount New session or flash a blank column
@@ -431,10 +435,11 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
 }
 
 fn new_session_row(p: &Pal, key: &'static str, px: f32, icon_color: Color, label_color: Color, label_font: TextStyle) -> El {
-    row().key(key).role("button").label_static(t!("command.session.new")).h(28.0).px(px).gap(6.0).center_y().radius(6.0)
+    let label = if crate::shell::kids::enabled() { t!("rune.kids.newChat") } else { t!("command.session.new") };
+    row().key(key).role("button").label_static(label).h(28.0).px(px).gap(6.0).center_y().radius(6.0)
         .hover(p.hover).press(p.pressed).preserve_focus_on_press(true).on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
         .child(icon(&ic::EDIT, 16.0).color(icon_color))
-        .child(text(t!("command.session.new")).font(label_font).color(label_color))
+        .child(text(label).font(label_font).color(label_color))
 }
 
 /// The ghost-muted New session button (`h-7 px-2 [font-weight:530]`, the `edit` icon).

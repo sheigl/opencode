@@ -14,6 +14,8 @@ pub mod demo_script;
 #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
 pub mod fixture_ids;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
+pub mod kids;
+#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 pub mod open;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 mod order;

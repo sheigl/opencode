@@ -38,7 +38,7 @@ use rune::machine::{Attempt, Seq};
 use rune::{Chord, ChordKey, ChordMod, Key, KeyEvent, PhysicalKeyCode, TextEdit, Tx, WakeKey, Waker};
 
 use machine::{Effect, Event, Notice, Phase, Rec, step};
-pub use view::{overlay, preview, toolbar};
+pub use view::{overlay, preview, toolbar, toolbar_labeled};
 use watch::Backend;
 
 /// Who Hex says is recording.

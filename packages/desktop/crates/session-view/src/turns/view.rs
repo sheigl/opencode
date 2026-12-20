@@ -116,6 +116,9 @@ pub fn group<S: TimelineHost>(
         }
         GroupKind::Normal => {}
     }
+    if s.kids_mode() && super::kids::is_kids_group(steps) {
+        return super::kids::card(s, p, session, key, steps, live);
+    }
     if s.expanded().contains(key) || chrome::is_shutting_in(s.expanded(), key) {
         let plan = Rc::new(GroupPlan::new(
             s,
@@ -172,6 +175,16 @@ pub(crate) fn planned_group<S: TimelineHost>(
     live: bool,
     fade: f32,
 ) -> El {
+    if s.kids_mode()
+        && let Some(steps) = crate::timeline::group_hash::steps_from_locs(
+            &plan.at,
+            &messages[turn.clone()],
+            s.full_codemode(session),
+        )
+        && super::kids::is_kids_group(&steps)
+    {
+        return super::kids::card(s, p, session, key, &steps, live);
+    }
     let apps = plan
         .deps
         .mcp_apps

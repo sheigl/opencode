@@ -25,7 +25,7 @@ const NOTICE_MAX_W: f32 = 360.0;
 const NOTICE_GAP: f32 = 8.0;
 const NOTICE_PAD_X: f32 = 10.0;
 
-fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
+fn toolbar_button(host: &dyn DictationHost, p: &Pal, labels: Option<(&'static str, &'static str)>) -> Option<(El, bool)> {
     let d = host.dictation();
     let backend = resolve_backend(host);
     // The first toolbar starts the presence watcher so the mic stays hidden without Hex.
@@ -47,9 +47,7 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
         // The mic, stop and spinner swap in one frame; only the outer slot rides the toolbar spring.
         .instant_changes()
         .role("button")
-        .size(28.0, 28.0)
         .radius(6.0)
-        .center()
         .motion(still)
         .motion_intent(MotionIntent::CUT)
         .preserve_focus_on_press(true)
@@ -58,6 +56,12 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
         .tab_index(-1)
         // Inside the composer's clip its keyboard ring sits 2 in (`editor.css:70-73`).
         .focus_inset(p);
+    // A labeled chip (Kids "Talk") widens to fit its text; the plain mic stays a square.
+    b = if labels.is_some() {
+        b.h(28.0).px(8.0).gap(6.0).center_y()
+    } else {
+        b.size(28.0, 28.0).center()
+    };
     b = match &d.phase {
         // The finished take waits behind a cover, with no spinner to keep the window awake.
         Phase::Ready { .. } => return None,
@@ -87,18 +91,31 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
             .fill(p.layer2)
             .child(el().key("stop-glyph").size(10.0, 10.0).radius(2.0).fill(p.text).motion(still)),
     };
+    if let Some((idle, listening)) = labels {
+        let listening_now = matches!(&d.phase, Phase::Starting { .. } | Phase::Listening { .. });
+        b = b
+            .label_static(if listening_now { listening } else { idle })
+            .child(text(if listening_now { listening } else { idle }).font(UI_SMALL).color(p.text));
+    }
     Some((b, !finishing))
 }
 
 /// What sits before Send, as in the iOS app's composer: the mic, a quiet stop while it listens,
 /// and a spinner in the stop while the words come. Nothing while Hex isn't there.
 pub fn toolbar<H: DictationHost + 'static>(host: &H, p: &Pal) -> Option<El> {
-    let (mut b, clickable) = toolbar_button(host, p)?;
+    toolbar_labeled(host, p, None)
+}
+
+/// [`toolbar`] with a text label beside the glyph — `(idle, listening)` — so a caller can
+/// present the same toggle as a labeled chip (Kids "Talk"). Same phases, press, and state.
+pub fn toolbar_labeled<H: DictationHost + 'static>(host: &H, p: &Pal, labels: Option<(&'static str, &'static str)>) -> Option<El> {
+    let (mut b, clickable) = toolbar_button(host, p, labels)?;
     if clickable {
         b = b.hover(p.hover).press(p.pressed).on_press(|s: &mut H, tx: &mut Tx| toggle(s, tx));
     }
     // Its slot rides the composer's edge on the panel's spring; the button's own swap lands at once.
-    Some(el().key("mic-slot").size(28.0, 28.0).transition(Transition::none()).child(b))
+    let slot = el().key("mic-slot").transition(Transition::none());
+    Some(if labels.is_some() { slot.h(28.0) } else { slot.size(28.0, 28.0) }.child(b))
 }
 
 /// Dictation preparation and failures float above the mic without changing the composer height.

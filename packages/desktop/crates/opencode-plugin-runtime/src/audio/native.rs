@@ -188,6 +188,17 @@ impl ProcCancel {
         }
     }
 
+    /// Fire-and-forget cancellation: the same child supervision as [`ProcCancel::new`], but no
+    /// `Completer` resolves on finish or cancel, so native (non-plugin) callers can run OS TTS
+    /// without a JS VM promise.
+    pub(super) fn fire_and_forget() -> Self {
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            child: Arc::new(Mutex::new(None)),
+            done: Arc::new(Mutex::new(None)),
+        }
+    }
+
     pub(super) fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }

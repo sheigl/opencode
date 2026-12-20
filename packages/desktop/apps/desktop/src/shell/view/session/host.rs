@@ -54,6 +54,29 @@ impl session_view::TimelineHost for App {
     fn knobs(&self) -> &rune_knobs::Knobs {
         &self.diag.knobs
     }
+    fn kids_mode(&self) -> bool { crate::kids::enabled() }
+    fn read_aloud_speaking(&self, key: &str) -> bool {
+        // Stage: flip the slot only, so the story never spawns OS TTS.
+        if self.fixture_run.stage.is_some() {
+            return self.kernel.slots.get(&crate::view::kids_chrome::READ_ALOUD).as_deref() == Some(key);
+        }
+        crate::kids::enabled() && self.kernel.slots.get(&crate::view::kids_chrome::READ_ALOUD).as_deref() == Some(key)
+            && self.plugins.shared.audio.borrow().is_native_speaking()
+    }
+    fn read_aloud_toggle(&mut self, key: &str, text: String, tx: &mut Tx) {
+        // Stage: flip the slot locally, never speak. Starting another reply cancels the
+        // running one in `Audio`'s speech state machine.
+        let next = if self.fixture_run.stage.is_some() {
+            (!self.read_aloud_speaking(key)).then(|| key.to_owned())
+        } else if self.read_aloud_speaking(key) {
+            self.plugins.shared.audio.borrow_mut().stop_native_speaking();
+            None
+        } else {
+            self.plugins.shared.audio.borrow_mut().speak_native(text).then(|| key.to_owned())
+        };
+        *self.kernel.slots.get_mut(&crate::view::kids_chrome::READ_ALOUD) = next;
+        tx.instant();
+    }
     fn assistive(&self) -> bool {
         speech::listening(self)
     }

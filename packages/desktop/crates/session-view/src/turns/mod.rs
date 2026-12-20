@@ -15,8 +15,7 @@
 //! Thoughts one after another with nothing between read as one thought (anomalyco/opencode#66349),
 //! and while the turn runs the thoughts it ends on read as Thinking until something else shows.
 
-mod blocks;
-pub(crate) mod heights;
+mod blocks; pub(crate) mod heights; pub mod kids;
 mod label_settle;
 mod labels;
 pub mod codemode;

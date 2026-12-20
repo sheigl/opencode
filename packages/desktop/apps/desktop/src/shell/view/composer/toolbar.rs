@@ -366,7 +366,13 @@ const MIC_GAP: f32 = 6.0;
 
 fn trailing_inner(s: &App, p: &Pal, scope: &str, meta: &ToolbarModelMeta) -> Vec<El> {
     let shell = s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell();
-    let mic = crate::dictation::toolbar(s, p);
+    // Kids: the same dictation toggle as a prominent labeled chip ("Talk" /
+    // "Listening…"); every other launch keeps the plain mic.
+    let mic = crate::dictation::toolbar_labeled(
+        s,
+        p,
+        crate::shell::kids::enabled().then(|| (t!("rune.kids.talk"), t!("rune.kids.listening"))),
+    );
     let dictating = crate::dictation::is_active(s) || crate::dictation::has_error(s);
     let mut out = Vec::new();
     // Shell mode keeps Exit 12 pt before Send (`me-3`: 10 pt + 2 pt toolbar gap), unless a

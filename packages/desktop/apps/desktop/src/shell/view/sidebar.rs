@@ -110,7 +110,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
     // panel keeps its place: scroll thumbs can run past the sidebar's end inside the aside's clip.
     // Snap springs and live resize to whole device pixels so docked tabs stay on `PaintKeep::shift`.
     let aside_spring = if sw { Spring::NONE } else if switching { GLIDE } else { SIDEBAR_SPRING };
-    let aside = el().key("sidebar").role("navigation").label_static(t!("rune.a11y.sidebar")).h_full().mr(-GAP_ROOM).motion(aside_spring).motion_snaps();
+    let aside = el().key("sidebar").role("navigation").label_static(if crate::shell::kids::enabled() { t!("rune.kids.myChats") } else { t!("rune.a11y.sidebar") }).h_full().mr(-GAP_ROOM).motion(aside_spring).motion_snaps();
     let lv = s.kernel.slots.untracked(&SIDEBAR_LIVE);
     if !s.shows_sidebar() {
         lv.dock.cancel();
@@ -415,6 +415,8 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
             // crossfade and different scrollers never share a node or scroll offset.
             col().key("sidebar-list").w_full().grow(1.0).shrink().min_h(0.0).child(list(s, p))
         }))
+        // Kids only: Big Tools drawer at the foot, above the selection bar.
+        .children(crate::shell::kids::enabled().then(|| super::kids_chrome::big_tools(s, p)))
         .children(selection::bar(s, p))
         .children({
             let footers = crate::plugin_host::sidebar_footer_slots(s, p);
@@ -435,6 +437,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
         row().w_full().h(48.0).mb(2.0).gap(8.0).center_y().window_drag_thresholded()
             .child(el().key("lights").w((lights_end - INSET_START).max(0.0)).h(28.0))
             .children(cfg!(target_os = "linux").then(|| crate::app_menu::button(s, p).ml(-2.0)))
+            .children(crate::shell::kids::enabled().then(|| super::kids_chrome::brand(p)))
             .child(spacer())
             .children(slots.map(|items| row().key("plugin-sidebar-header").gap(4.0).center_y().no_window_drag().children(items)))
             .child(el().key("toggle-slot").size(28.0, 28.0))
@@ -450,12 +453,22 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
 }
 
 fn actions(p: &Pal, home: bool, automations_open: bool) -> Vec<El> {
-    let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
+    let kids = crate::shell::kids::enabled();
+    let new = action_row(p, "new", &ic::EDIT, if kids { t!("rune.kids.newChat") } else { t!("command.session.new") }, crate::keymap::Bind::TabNew.keycaps(), false)
         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
         .preserve_focus_on_press(true)
         .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
         .on_secondary_press(|s: &mut App, press, tx| crate::recently_closed::open(s, press, tx));
-    let home = action_row(p, "home", &pinned_area::SESSIONS_STACK, t!("home.title"), crate::keymap::Bind::Home.keycaps(), home)
+    // In Kids mode the Home entry is "My Stuff" (the existing Home view — projects
+    // and recent sessions, i.e. saved work — under the Kids label); same launch path.
+    let home = action_row(
+        p,
+        "home",
+        if kids { &ic::ARCHIVE } else { &pinned_area::SESSIONS_STACK },
+        if kids { t!("rune.kids.myStuff") } else { t!("home.title") },
+        crate::keymap::Bind::Home.keycaps(),
+        home,
+    )
         .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
         .on_press(|s: &mut App, tx: &mut Tx| {
             s.toggle_home(tx);

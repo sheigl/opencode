@@ -65,6 +65,11 @@ pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
 }
 
 #[cfg(target_arch = "wasm32")]
+pub fn toolbar_labeled(_: &App, _: &crate::palette::Pal, _: Option<(&'static str, &'static str)>) -> Option<rune::El> {
+    None
+}
+
+#[cfg(target_arch = "wasm32")]
 pub fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
     None
 }

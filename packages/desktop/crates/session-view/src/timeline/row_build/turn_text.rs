@@ -106,7 +106,11 @@ impl RowSpec {
         // An open drawing grows, but the canonical layout may shrink. Release Rune's
         // streaming height floor at the close, even before text.ended. The same live
         // tail GrowTrack keeps its velocity and the row's landing callback.
-        let row = self.wrap_text(s, max_w, pl, streaming, landing, col().w_full().pt(if shown_body.trim().is_empty() { 0.0 } else { pt }).child(md_el));
+        let mut body_col = col().w_full().pt(if shown_body.trim().is_empty() { 0.0 } else { pt });
+        if s.kids_mode() && !streaming && !live && !shown_body.trim().is_empty() {
+            body_col = body_col.gap(4.0).child(crate::turns::kids::read_aloud_pill(s, p, &self.key, shown_body));
+        }
+        let row = self.wrap_text(s, max_w, pl, streaming, landing, body_col.child(md_el));
         // Cards and diagrams keep their own edge.
         let row = if streaming && facts.trim > 0.0 && !facts.release_floor
             && !s.reduced_motion() && !s.software_decorative_reduced()
@@ -198,7 +202,14 @@ impl RowSpec {
         let ver = (
             cx.base,
             (body_scan.hash, shown_len),
-            [live, ui_on, claiming, footer, ctx.assistive && cfg!(not(target_arch = "wasm32"))],
+            [
+                live,
+                ui_on,
+                claiming,
+                footer,
+                ctx.assistive && cfg!(not(target_arch = "wasm32")),
+                s.kids_mode() && s.read_aloud_speaking(&self.key),
+            ],
             [pt.to_bits(), reveal.to_bits(), room.to_bits()],
             dw,
             has_fence.then(|| {

@@ -98,8 +98,20 @@ pub(super) fn field(s: &App, p: &Pal, selected: Option<&model::Project>, width: 
 }
 
 /// `search.ts:101-113`: "Search sessions in <project>" for a selected project; with several
-/// servers, "Search sessions in <server>"; else "Search sessions".
+/// servers, "Search sessions in <server>"; else "Search sessions". Kids: "Find a chat" /
+/// "Find a chat in <scope>" instead, on the same scoping.
 fn placeholder(s: &App, selected: Option<&model::Project>) -> String {
+    if crate::shell::kids::enabled() {
+        if let Some(proj) = selected {
+            return opencode_i18n::t!("rune.kids.findChatIn", scope = proj.name);
+        }
+        let key = crate::projects::home::server(s);
+        let servers = &s.kernel.slots.get(&crate::projects::HOME_STATE).servers;
+        return match servers.iter().find(|v| v.key == key).filter(|_| servers.len() > 1) {
+            Some(v) => opencode_i18n::t!("rune.kids.findChatIn", scope = v.label),
+            None => opencode_i18n::t!("rune.kids.findChat").into(),
+        };
+    }
     if let Some(proj) = selected {
         return opencode_i18n::t!("home.sessions.search.placeholder.scoped", scope = proj.name);
     }
@@ -108,6 +120,25 @@ fn placeholder(s: &App, selected: Option<&model::Project>) -> String {
     match servers.iter().find(|v| v.key == key).filter(|_| servers.len() > 1) {
         Some(v) => opencode_i18n::t!("home.sessions.search.placeholder.scoped", scope = v.label),
         None => opencode_i18n::t!("home.sessions.search.placeholder").into(),
+    }
+}
+
+/// The results header / listbox label: "Sessions", or "My Chats" in Kids.
+pub(super) fn search_header() -> &'static str {
+    if crate::shell::kids::enabled() {
+        opencode_i18n::t!("rune.kids.myChatsHeader")
+    } else {
+        opencode_i18n::t!("home.sessions.search.sessions")
+    }
+}
+
+/// The empty-results line for the current query: "No sessions found…", or the
+/// Kids "No chats found…" equivalent.
+pub(super) fn search_no_results(s: &App) -> String {
+    if crate::shell::kids::enabled() {
+        opencode_i18n::t!("rune.kids.noChatsFound", query = s.search.text.trim()).to_owned()
+    } else {
+        opencode_i18n::t!("home.sessions.search.noResults", query = s.search.text.trim()).to_owned()
     }
 }
 
@@ -132,7 +163,7 @@ fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, results: &[&Sessio
             .px(16.0)
             .pb(8.0)
             .my(6.0)
-            .child(text(opencode_i18n::t!("home.sessions.search.noResults", query = s.search.text.trim())).font(UI).color(p.muted).truncate())
+            .child(text(search_no_results(s)).font(UI).color(p.muted).truncate())
     } else {
         let q = s.search.text.trim();
         let fold = opencode_search::SearchFold::for_query(q);
@@ -171,7 +202,7 @@ fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, results: &[&Sessio
             .key("home-search-results")
             .w_full()
             // `my-1.5 pl-[18px] pr-6`.
-            .child(row().key("home-search-label").w_full().pl(18.0).pr(24.0).my(6.0).a11y_hidden().child(text(opencode_i18n::t!("home.sessions.search.sessions")).font(UI).color(p.muted)))
+            .child(row().key("home-search-label").w_full().pl(18.0).pr(24.0).my(6.0).a11y_hidden().child(text(search_header()).font(UI).color(p.muted)))
             // `max-h-[min(20rem,40dvh)]`.
             // `MenuScroll` (`home/sessions/view.tsx:459`): its thumb shows while the list scrolls.
             .child(
@@ -193,7 +224,7 @@ fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, results: &[&Sessio
     col()
         .key("home-search-panel")
         .role("listbox")
-        .label_static(opencode_i18n::t!("home.sessions.search.sessions"))
+        .label_static(search_header())
         .pin(Some(-6.0), Some(-6.0), Some(-6.0), None)
         .pt(36.0 + 16.0)
         .radius(12.0)

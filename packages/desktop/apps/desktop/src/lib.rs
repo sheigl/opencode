@@ -294,9 +294,8 @@ pub(crate) fn init_features() {
             hand_off_doc: storage::hand_off_doc,
         });
         opencode_storage::configure_runner(|op| storage::with_storage(op));
-        keymap::init();
-        rune_mcp::init();
-        updater::init();
+        crate::shell::kids::register_if_enabled(); // Kids themes (`--kids` / `OPENCODE_KIDS=1`), before any window paints.
+        keymap::init(); rune_mcp::init(); updater::init();
         settings::init();
         #[cfg(feature = "office")]
         office::init();

@@ -448,7 +448,12 @@ pub(crate) fn view(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
         Browser::Closed => return vec![],
         Browser::Projects { search, selected, .. } => (search, t!("session.new.project.search").to_owned(), *selected),
         Browser::History { search, project, selected, .. } => {
-            (search, t!("home.sessions.search.placeholder.scoped", scope = &project.name), *selected)
+            let hint = if crate::shell::kids::enabled() {
+                t!("rune.kids.findChatIn", scope = project.name)
+            } else {
+                t!("home.sessions.search.placeholder.scoped", scope = &project.name)
+            };
+            (search, hint, *selected)
         }
     };
     let collected = collect_items(s);

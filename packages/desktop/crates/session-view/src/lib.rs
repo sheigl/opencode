@@ -131,9 +131,7 @@ pub trait TimelineHost: Sized + 'static {
         self.is_settled_software() && !self.smooth_timeline()
     }
     /// Raw wall-clock snapshot, without a reactive subscription. Labels use the coarse clocks.
-    fn now_ms(&self) -> i64 {
-        0
-    }
+    fn now_ms(&self) -> i64 { 0 }
     /// Explicit non-subscribing read, also for hosts whose legacy `now_ms` still tracks reads.
     fn now_ms_untracked(&self) -> i64 {
         self.now_ms()
@@ -227,9 +225,7 @@ pub trait TimelineHost: Sized + 'static {
 
     fn output_save_failed(&mut self, reason: String) { std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("save output: {reason}\n")).ok(); }
     fn output_save_reporter(&mut self) -> Box<dyn FnOnce(String) + Send> { Box::new(|why| { std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("save output: {why}\n")).ok(); }) }
-    fn session_title(&self, _session: &str) -> Option<String> {
-        None
-    }
+    fn session_title(&self, _session: &str) -> Option<String> { None }
     /// Hosts with a local outbox can exclude undelivered bubbles from run status.
     fn timeline_busy(&self, transcript: &opencode_kit::model::Transcript) -> bool { transcript.busy() }
 
@@ -288,6 +284,14 @@ pub trait TimelineHost: Sized + 'static {
 
     fn expanded(&self) -> &disclosure::Disclosures;
     fn expanded_mut(&mut self) -> &mut disclosure::Disclosures;
+
+    /// Kids presentation (`--kids` / `OPENCODE_KIDS=1`): tool groups draw as a plain-English
+    /// "How Owly made this" card, raw rows behind "Peek under the hood"; hosts without Kids keep the grown-up group.
+    fn kids_mode(&self) -> bool { false }
+    /// Whether Kids read-aloud is speaking settled reply row `key` (Desktop's native OS TTS).
+    fn read_aloud_speaking(&self, _key: &str) -> bool { false }
+    /// Toggles Kids read-aloud for row `key`: speaks `text`, or stops when already speaking.
+    fn read_aloud_toggle(&mut self, _key: &str, _text: String, _tx: &mut rune::Tx) {}
 
     fn copied_state(&self) -> &copied::Copied;
     fn copied_state_mut(&mut self) -> &mut copied::Copied;

@@ -23,6 +23,8 @@ pub(crate) mod draft_location;
 mod header;
 mod header_fit;
 pub(crate) mod home;
+pub(crate) mod kids_chrome;
+pub(crate) mod kids_welcome;
 pub(crate) mod location;
 pub(crate) mod location_card;
 pub(crate) mod move_recovery;

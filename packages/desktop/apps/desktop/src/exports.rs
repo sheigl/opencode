@@ -13,6 +13,7 @@ pub(crate) use crate::shell::{
     commands::type_to_compose,
     diag::{capture as diag_capture, motion_log},
     input::{escape, key_sequence, keymap, keys, shortcuts},
+    kids,
     menus::{add_menu, app_menu, menubar, popover, popup},
     narrow,
     nav::{history, layout_state, pinch, route},

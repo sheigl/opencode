@@ -204,6 +204,73 @@ impl Audio {
         }
     }
 
+    /// Reserved `SpeechState` owner for native (non-plugin) TTS, e.g. Kids read-aloud. A plugin
+    /// id is a manifest slug, so the NUL prefix can never collide with one; native speech still
+    /// flows through the same `SpeechState`, `poll`, and `Drop` supervision as plugin speech.
+    pub const NATIVE_OWNER: &'static str = "\u{0}native";
+
+    /// Fire-and-forget OS TTS for native callers (no plugin id, VM, or `Completer`): spawns
+    /// `run_os_tts` under the reserved [`NATIVE_OWNER`] and returns whether it was spawned.
+    /// Starting a second utterance cancels the first, exactly as `speak` does.
+    pub fn speak_native(&mut self, text: String) -> bool {
+        let trimmed = text.trim();
+        if trimmed.is_empty() || trimmed.len() > MAX_SPEAK_BYTES {
+            return false;
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            return false;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.next_id += 1;
+            let id = self.next_id;
+            let cancel = ProcCancel::fire_and_forget();
+            if let SpeechEffect::Cancel(prev) = step_speech(
+                &mut self.speech,
+                SpeechEvent::Start { id, plugin: Self::NATIVE_OWNER.to_owned(), vm: None, cancel: cancel.clone() },
+            ) {
+                prev.cancel();
+            }
+            let finished = self.done_speech.clone();
+            let has_pending = self.has_pending.clone();
+            let waker = self.waker.clone();
+            let text = trimmed.to_owned();
+            let worker_cancel = cancel.clone();
+            if rune::task::spawn("native-tts", move || {
+                let _ = run_os_tts(&text, None, None, &worker_cancel);
+                push_signal(&finished, &has_pending, id);
+                if let Some(w) = waker {
+                    w();
+                }
+            })
+            .is_err()
+            {
+                let _ = step_speech(&mut self.speech, SpeechEvent::Finished { id });
+                return false;
+            }
+            true
+        }
+    }
+
+    /// Stops native (non-plugin) TTS: `stop_speaking` under [`NATIVE_OWNER`], so the running
+    /// child is killed and reaped by the same path as plugin speech.
+    pub fn stop_native_speaking(&mut self) {
+        self.stop_speaking(Self::NATIVE_OWNER);
+    }
+
+    /// Whether native (non-plugin) TTS is currently running.
+    pub fn is_native_speaking(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            false
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            matches!(&self.speech, SpeechState::Speaking { plugin, .. } if plugin == Self::NATIVE_OWNER)
+        }
+    }
+
     fn apply_speech(&mut self, event: SpeechEvent) {
         match step_speech(&mut self.speech, event) {
             #[cfg(not(target_arch = "wasm32"))]

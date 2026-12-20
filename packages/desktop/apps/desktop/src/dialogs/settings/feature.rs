@@ -36,11 +36,18 @@ impl App {
         }
     }
 
-    /// Effective theme id painted this frame: active theme-picker live preview when open, else saved theme.
+    /// Effective theme id painted this frame: active theme-picker live preview when open, else
+    /// the Kids default when Kids mode is on and no theme choice is stored yet, else saved theme.
     pub fn effective_theme_id(&self) -> &str {
         if self.settings_open()
             && let Some(id) = self.kernel.slots.try_get(&SETTINGS_PAGES).and_then(|p| p.theme_picker.preview_id())
         {
+            return id;
+        }
+        if let Some(id) = crate::kids::default_id(
+            &self.settings.theme,
+            matches!(self.settings.scheme, Scheme::Dark | Scheme::System),
+        ) {
             return id;
         }
         self.settings.theme.as_str()

@@ -138,6 +138,11 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
             toggle_button(s, p, false, false)
         };
         let mut built = bar.leading(toggle);
+        // Kids brand: side tabs keep a titlebar row on Windows/Linux (no sidebar
+        // header line there); macOS side tabs carry it in the sidebar header.
+        if crate::shell::kids::enabled() {
+            built = built.leading(super::kids_chrome::brand(p));
+        }
         if let Some(items) = crate::plugin_host::titlebar_items(s, p) {
             let items = match ui_direction() {
                 rune::Direction::Rtl => items.ml(12.0),
@@ -160,14 +165,18 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
         auto_open,
     );
     let nav = rune::memo("titlebar-nav", nav_ver, || {
+        // Kids: My Stuff / Find a chat, and no Automations icon — the home rail's
+        // grown-up entries are tucked into the Big Tools drawer on Home instead.
+        let kids = crate::shell::kids::enabled();
         row()
             .gap(2.0)
             .mr(-2.0)
             .center_y()
             .no_window_drag()
+            .children(kids.then(|| super::kids_chrome::brand(p)))
             .child(home_button(p, home_open))
             .child(search_button(p))
-            .child(automations_button(p, auto_open))
+            .children((!kids).then(|| automations_button(p, auto_open)))
     });
     let pinned_bar = super::sidebar::pinned_area::horizontal(s, p);
     let (visible_indices, sections) = crate::shell::navigation::tabs::horizontal_strip_indices(s);
@@ -239,8 +248,9 @@ fn automations_button(p: &Pal, open: bool) -> El {
 }
 
 fn home_button(p: &Pal, open: bool) -> El {
-    let label = t!("home.title");
-    nav_button(p, "home", label, &super::sidebar::pinned_area::SESSIONS_STACK, open)
+    let kids = crate::shell::kids::enabled();
+    let label = if kids { t!("rune.kids.myStuff") } else { t!("home.title") };
+    nav_button(p, "home", label, if kids { &ic::ARCHIVE } else { &super::sidebar::pinned_area::SESSIONS_STACK }, open)
         .help(label).help_keys(crate::keymap::Bind::Home.keycaps())
         .matched(NAV_HOME).matched_crop().motion(GLIDE)
         .on_press(|s: &mut App, tx: &mut Tx| {
@@ -249,8 +259,9 @@ fn home_button(p: &Pal, open: bool) -> El {
 }
 
 fn search_button(p: &Pal) -> El {
-    nav_button(p, "search", t!("command.session.search"), &ic::MAGNIFYING_GLASS, false)
-        .help(t!("command.session.search")).help_keys(crate::keymap::Bind::SessionSearch.keycaps())
+    let label = if crate::shell::kids::enabled() { t!("rune.kids.findChat") } else { t!("command.session.search") };
+    nav_button(p, "search", label, &ic::MAGNIFYING_GLASS, false)
+        .help(label).help_keys(crate::keymap::Bind::SessionSearch.keycaps())
         .matched(NAV_SEARCH).matched_crop().motion(GLIDE)
         .on_press(|s: &mut App, tx: &mut Tx| {
             s.close_settings();
@@ -261,10 +272,11 @@ fn search_button(p: &Pal) -> El {
 /// `+` after the last tab (`RecentlyClosedTabsMenu`'s trigger, 28 × 28): a new session tab, and
 /// on a right-click the Recently closed menu.
 fn new_button(p: &Pal) -> El {
+    let label = if crate::shell::kids::enabled() { t!("rune.kids.newChat") } else { t!("command.session.new") };
     row()
         .key("new")
         .role("button")
-        .label_static(t!("command.session.new"))
+        .label_static(label)
         .size(28.0, 28.0)
         .radius(6.0)
         .focus_inset(p)
@@ -273,7 +285,7 @@ fn new_button(p: &Pal) -> El {
         // As `nav_button`: pressed, the icon brightens and the hover wash stays.
         .press_color(p.icon)
         .hover_motion(INSTANT, INSTANT)
-        .help(t!("command.session.new")).help_keys(crate::keymap::Bind::TabNew.keycaps())
+        .help(label).help_keys(crate::keymap::Bind::TabNew.keycaps())
         .matched(NAV_NEW).matched_crop().motion(GLIDE)
         .preserve_focus_on_press(true)
         .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
